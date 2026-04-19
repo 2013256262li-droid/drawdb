@@ -8,6 +8,7 @@ import NotesContextProvider from "../context/NotesContext";
 import TypesContextProvider from "../context/TypesContext";
 import SaveStateContextProvider from "../context/SaveStateContext";
 import EnumsContextProvider from "../context/EnumsContext";
+import SearchContextProvider from "../context/SearchContext";
 import WorkSpace from "../components/Workspace";
 import { useThemedPage } from "../hooks";
 
@@ -24,9 +25,11 @@ export default function Editor() {
                 <TypesContextProvider>
                   <EnumsContextProvider>
                     <TablesContextProvider>
-                      <SaveStateContextProvider>
-                        <WorkSpace />
-                      </SaveStateContextProvider>
+                      <SearchContextProvider>
+                        <SaveStateContextProvider>
+                          <WorkSpace />
+                        </SaveStateContextProvider>
+                      </SearchContextProvider>
                     </TablesContextProvider>
                   </EnumsContextProvider>
                 </TypesContextProvider>

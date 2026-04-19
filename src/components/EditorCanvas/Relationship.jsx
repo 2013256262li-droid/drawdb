@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, useEffect } from "react";
 import { Cardinality, ObjectType, Tab } from "../../data/constants";
 import { calcPath } from "../../utils/calcPath";
 import { useDiagram, useSettings, useLayout, useSelect } from "../../hooks";
+import { useSearch } from "../../hooks";
 import { useTranslation } from "react-i18next";
 import { SideSheet } from "@douyinfe/semi-ui";
 import RelationshipInfo from "../EditorSidePanel/RelationshipsTab/RelationshipInfo";
@@ -14,6 +15,13 @@ export default function Relationship({ data }) {
   const { layout } = useLayout();
   const { selectedElement, setSelectedElement } = useSelect();
   const { t } = useTranslation();
+  const {
+    isTableHighlighted,
+    shouldShowTable,
+    shouldShowRelationship,
+    isSearching,
+    isFilterMode,
+  } = useSearch();
 
   const pathValues = useMemo(() => {
     const startTable = tables.find((t) => t.id === data.startTableId);
@@ -36,6 +44,17 @@ export default function Relationship({ data }) {
     };
   }, [tables, data]);
 
+  const isHighlighted = useMemo(() => {
+    if (!isSearching) return false;
+    const startHighlighted = isTableHighlighted(data.startTableId);
+    const endHighlighted = isTableHighlighted(data.endTableId);
+    return startHighlighted || endHighlighted;
+  }, [isSearching, isTableHighlighted, data.startTableId, data.endTableId]);
+
+  const isVisible = useMemo(() => {
+    return shouldShowRelationship(data);
+  }, [shouldShowRelationship, data]);
+
   const pathRef = useRef();
   const labelRef = useRef();
 
@@ -43,7 +62,6 @@ export default function Relationship({ data }) {
   let cardinalityEnd = "1";
 
   switch (data.cardinality) {
-    // the translated values are to ensure backwards compatibility
     case t(Cardinality.MANY_TO_ONE):
     case Cardinality.MANY_TO_ONE:
       cardinalityStart = data.manyLabel || "n";
@@ -117,10 +135,14 @@ export default function Relationship({ data }) {
 
   if (!pathValues) return null;
 
+  if (!isVisible && isFilterMode && isSearching) return null;
+
+  const strokeColor = isHighlighted ? "#f97316" : undefined;
+  const strokeWidth = isHighlighted ? 4 : undefined;
+
   return (
     <>
       <g className="select-none group" onDoubleClick={edit}>
-        {/* invisible wider path for better hover ux */}
         <path
           d={calcPath(pathValues, settings.tableWidth, 1, settings.showComments)}
           fill="none"
@@ -131,19 +153,24 @@ export default function Relationship({ data }) {
         <path
           ref={pathRef}
           d={calcPath(pathValues, settings.tableWidth, 1, settings.showComments)}
-          className="relationship-path"
+          className={`relationship-path ${isHighlighted ? "drop-shadow-lg" : ""}`}
           fill="none"
           cursor="pointer"
+          stroke={strokeColor}
+          strokeWidth={strokeWidth}
+          style={isHighlighted ? {
+            filter: 'drop-shadow(0 0 6px rgba(249, 115, 22, 0.6))',
+          } : {}}
         />
         {settings.showRelationshipLabels && (
           <text
             x={labelX}
             y={labelY}
-            fill={settings.mode === "dark" ? "lightgrey" : "#333"}
+            fill={isHighlighted ? "#f97316" : (settings.mode === "dark" ? "lightgrey" : "#333")}
             fontSize={labelFontSize}
-            fontWeight={500}
+            fontWeight={isHighlighted ? 700 : 500}
             ref={labelRef}
-            className="group-hover:fill-sky-600"
+            className={`${isHighlighted ? "" : "group-hover:fill-sky-600"}`}
           >
             {data.name}
           </text>
@@ -154,11 +181,13 @@ export default function Relationship({ data }) {
               x={cardinalityStartX}
               y={cardinalityStartY}
               text={cardinalityStart}
+              isHighlighted={isHighlighted}
             />
             <CardinalityLabel
               x={cardinalityEndX}
               y={cardinalityEndY}
               text={cardinalityEnd}
+              isHighlighted={isHighlighted}
             />
           </>
         )}
@@ -188,7 +217,7 @@ export default function Relationship({ data }) {
   );
 }
 
-function CardinalityLabel({ x, y, text, r = 12, padding = 14 }) {
+function CardinalityLabel({ x, y, text, isHighlighted, r = 12, padding = 14 }) {
   const [textWidth, setTextWidth] = useState(0);
   const textRef = useRef(null);
 
@@ -208,8 +237,11 @@ function CardinalityLabel({ x, y, text, r = 12, padding = 14 }) {
         ry={r}
         width={textWidth + padding}
         height={r * 2}
-        fill="grey"
-        className="group-hover:fill-sky-600"
+        fill={isHighlighted ? "#f97316" : "grey"}
+        className={`${isHighlighted ? "" : "group-hover:fill-sky-600"}`}
+        style={isHighlighted ? {
+          filter: 'drop-shadow(0 0 4px rgba(249, 115, 22, 0.5))',
+        } : {}}
       />
       <text
         ref={textRef}
@@ -219,6 +251,7 @@ function CardinalityLabel({ x, y, text, r = 12, padding = 14 }) {
         strokeWidth="0.5"
         textAnchor="middle"
         alignmentBaseline="middle"
+        fontWeight={isHighlighted ? 700 : 500}
       >
         {text}
       </text>

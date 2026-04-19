@@ -17,6 +17,7 @@ import {
 } from "@douyinfe/semi-icons";
 import { Popover, Tag, Button, SideSheet } from "@douyinfe/semi-ui";
 import { useLayout, useSettings, useDiagram, useSelect } from "../../hooks";
+import { useSearch } from "../../hooks";
 import TableInfo from "../EditorSidePanel/TablesTab/TableInfo";
 import { useTranslation } from "react-i18next";
 import { resolveType } from "../../utils/customTypes";
@@ -43,6 +44,29 @@ export default function Table({
     bulkSelectedElements,
     setBulkSelectedElements,
   } = useSelect();
+  const {
+    isTableHighlighted,
+    shouldShowTable,
+    isSearching,
+    isFilterMode,
+    highlightedTableIds,
+    getRelatedTableIds,
+  } = useSearch();
+
+  const isHighlighted = useMemo(() => {
+    return isTableHighlighted(tableData.id);
+  }, [isTableHighlighted, tableData.id]);
+
+  const isVisible = useMemo(() => {
+    return shouldShowTable(tableData.id);
+  }, [shouldShowTable, tableData.id]);
+
+  const isRelated = useMemo(() => {
+    if (!isFilterMode || !isSearching) return false;
+    if (isHighlighted) return false;
+    const relatedIds = getRelatedTableIds(highlightedTableIds);
+    return relatedIds.includes(tableData.id);
+  }, [isFilterMode, isSearching, isHighlighted, getRelatedTableIds, highlightedTableIds, tableData.id]);
 
   const borderColor = useMemo(
     () => (settings.mode === "light" ? "border-zinc-300" : "border-zinc-600"),
@@ -64,6 +88,37 @@ export default function Table({
       )
     );
   }, [selectedElement, tableData, bulkSelectedElements]);
+
+  const getHighlightStyles = () => {
+    if (isHighlighted) {
+      return {
+        borderClass: "border-4 border-solid border-orange-500",
+        shadowClass: "shadow-orange-500/50 shadow-lg",
+        glowEffect: true,
+      };
+    }
+    if (isRelated) {
+      return {
+        borderClass: "border-2 border-dashed border-teal-400",
+        shadowClass: "",
+        glowEffect: false,
+      };
+    }
+    if (isSelected) {
+      return {
+        borderClass: "border-solid border-blue-500",
+        shadowClass: "",
+        glowEffect: false,
+      };
+    }
+    return {
+      borderClass: borderColor,
+      shadowClass: "",
+      glowEffect: false,
+    };
+  };
+
+  const highlightStyles = getHighlightStyles();
 
   const lockUnlockTable = (e) => {
     const locking = !tableData.locked;
@@ -135,6 +190,8 @@ export default function Table({
 
   if (tableData.hidden) return null;
 
+  if (!isVisible && isFilterMode && isSearching) return null;
+
   return (
     <>
       <foreignObject
@@ -143,9 +200,17 @@ export default function Table({
         y={tableData.y}
         width={settings.tableWidth}
         height={height}
-        className="group drop-shadow-lg rounded-md cursor-move"
+        className={`group drop-shadow-lg rounded-md cursor-move ${highlightStyles.shadowClass}`}
         onPointerDown={onPointerDown}
       >
+        {isHighlighted && (
+          <div
+            className="absolute -inset-2 rounded-xl opacity-30 animate-pulse pointer-events-none"
+            style={{
+              background: `radial-gradient(circle, rgba(249,115,22,0.4) 0%, transparent 70%)`,
+            }}
+          />
+        )}
         <div
           onDoubleClick={openEditor}
           className={`border-2 hover:border-dashed hover:border-blue-500
@@ -153,20 +218,40 @@ export default function Table({
                  settings.mode === "light"
                    ? "bg-zinc-100 text-zinc-800"
                    : "bg-zinc-800 text-zinc-200"
-               } ${isSelected ? "border-solid border-blue-500" : borderColor}`}
+               } ${highlightStyles.borderClass} ${!isHighlighted && !isRelated && !isSelected ? borderColor : ""}`}
           style={{ direction: "ltr" }}
         >
           <div
-            className="h-[10px] w-full rounded-t-md"
-            style={{ backgroundColor: tableData.color }}
+            className={`h-[10px] w-full rounded-t-md ${isHighlighted ? "bg-orange-500" : isRelated ? "bg-teal-400" : ""}`}
+            style={{ backgroundColor: !isHighlighted && !isRelated ? tableData.color : undefined }}
           />
+          {isHighlighted && (
+            <div className="absolute -top-1 -right-1 z-10">
+              <div className="bg-orange-500 text-white text-xs px-1.5 py-0.5 rounded font-bold shadow-md">
+                {t("matched")}
+              </div>
+            </div>
+          )}
+          {isRelated && (
+            <div className="absolute -top-1 -right-1 z-10">
+              <div className="bg-teal-500 text-white text-xs px-1.5 py-0.5 rounded font-bold shadow-md">
+                {t("relationships")}
+              </div>
+            </div>
+          )}
           <div
             className={`border-b border-gray-400 ${
               settings.mode === "light" ? "bg-zinc-200" : "bg-zinc-900"
-            } ${tableData.comment && settings.showComments ? "pb-3" : ""}`}
+            } ${tableData.comment && settings.showComments ? "pb-3" : ""} ${
+              isHighlighted ? (settings.mode === "light" ? "bg-orange-100" : "bg-orange-900/30") : ""
+            } ${
+              isRelated ? (settings.mode === "light" ? "bg-teal-50" : "bg-teal-900/20") : ""
+            }`}
           >
             <div
-              className={`overflow-hidden font-bold h-[40px] flex justify-between items-center`}
+              className={`overflow-hidden font-bold h-[40px] flex justify-between items-center ${
+                isHighlighted ? "text-orange-700 dark:text-orange-300" : ""
+              } ${isRelated ? "text-teal-700 dark:text-teal-300" : ""}`}
             >
               <div className="px-3 overflow-hidden text-ellipsis whitespace-nowrap">
                 {tableData.name}
@@ -407,8 +492,6 @@ export default function Table({
           });
         }}
         onPointerDown={(e) => {
-          // Required for onPointerLeave to trigger when a touch pointer leaves
-          // https://stackoverflow.com/a/70976017/1137077
           e.target.releasePointerCapture(e.pointerId);
         }}
       >
