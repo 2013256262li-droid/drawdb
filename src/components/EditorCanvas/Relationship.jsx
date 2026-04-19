@@ -17,10 +17,9 @@ export default function Relationship({ data }) {
   const { t } = useTranslation();
   const {
     isTableHighlighted,
-    shouldShowTable,
     shouldShowRelationship,
     isSearching,
-    isFilterMode,
+    isFilterActive,
   } = useSearch();
 
   const pathValues = useMemo(() => {
@@ -135,7 +134,7 @@ export default function Relationship({ data }) {
 
   if (!pathValues) return null;
 
-  if (!isVisible && isFilterMode && isSearching) return null;
+  if (!isVisible && isFilterActive) return null;
 
   const strokeColor = isHighlighted ? "#f97316" : undefined;
   const strokeWidth = isHighlighted ? 4 : undefined;
