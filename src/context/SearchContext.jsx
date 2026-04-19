@@ -6,9 +6,17 @@ export const SearchContext = createContext(null);
 export default function SearchContextProvider({ children }) {
   const { tables, relationships } = useDiagram();
   
-  const [searchText, setSearchText] = useState("");
-  const [isFilterMode, setIsFilterMode] = useState(false);
+  const [searchText, setSearchTextState] = useState("");
+  const [isFilterMode, setIsFilterModeState] = useState(false);
   const [highlightedTableIds, setHighlightedTableIds] = useState([]);
+
+  const isSearching = useMemo(() => {
+    return searchText.trim() !== "";
+  }, [searchText]);
+
+  const isFilterActive = useMemo(() => {
+    return isFilterMode && isSearching;
+  }, [isFilterMode, isSearching]);
 
   const getRelatedTableIds = useCallback((tableIds) => {
     const relatedIds = new Set(tableIds);
@@ -29,22 +37,30 @@ export default function SearchContextProvider({ children }) {
   }, [relationships]);
 
   const shouldShowRelationship = useCallback((rel) => {
-    if (!isFilterMode || searchText.trim() === "") return true;
+    if (!isFilterActive) return true;
     
     const visibleTableIds = getRelatedTableIds(highlightedTableIds);
     return visibleTableIds.includes(rel.startTableId) && 
            visibleTableIds.includes(rel.endTableId);
-  }, [isFilterMode, searchText, highlightedTableIds, getRelatedTableIds]);
+  }, [isFilterActive, highlightedTableIds, getRelatedTableIds]);
 
   const shouldShowTable = useCallback((tableId) => {
-    if (!isFilterMode || searchText.trim() === "") return true;
+    if (!isFilterActive) return true;
     
     const visibleTableIds = getRelatedTableIds(highlightedTableIds);
     return visibleTableIds.includes(tableId);
-  }, [isFilterMode, searchText, highlightedTableIds, getRelatedTableIds]);
+  }, [isFilterActive, highlightedTableIds, getRelatedTableIds]);
+
+  const isRelatedTable = useCallback((tableId) => {
+    if (!isFilterActive) return false;
+    if (highlightedTableIds.includes(tableId)) return false;
+    
+    const relatedIds = getRelatedTableIds(highlightedTableIds);
+    return relatedIds.includes(tableId);
+  }, [isFilterActive, highlightedTableIds, getRelatedTableIds]);
 
   const searchResult = useMemo(() => {
-    if (!searchText.trim()) {
+    if (!isSearching) {
       return {
         matchedTables: [],
         matchedTableIds: [],
@@ -81,15 +97,16 @@ export default function SearchContextProvider({ children }) {
       matchedTableIds,
       allFieldMatches,
     };
-  }, [tables, searchText]);
+  }, [tables, searchText, isSearching]);
 
-  const updateSearch = useCallback((text) => {
-    setSearchText(text);
+  const updateSearchAndHighlight = useCallback((text) => {
+    setSearchTextState(text);
     
-    if (!text.trim()) {
+    const trimmed = text.trim();
+    if (!trimmed) {
       setHighlightedTableIds([]);
     } else {
-      const lowerSearchText = text.toLowerCase();
+      const lowerSearchText = trimmed.toLowerCase();
       const matchedIds = [];
       
       tables.forEach((table) => {
@@ -108,22 +125,21 @@ export default function SearchContextProvider({ children }) {
   }, [tables]);
 
   const clearSearch = useCallback(() => {
-    setSearchText("");
+    setSearchTextState("");
     setHighlightedTableIds([]);
-    setIsFilterMode(false);
+    setIsFilterModeState(false);
   }, []);
 
   const toggleFilterMode = useCallback(() => {
-    setIsFilterMode(prev => !prev);
-  }, []);
+    if (!isSearching) {
+      return;
+    }
+    setIsFilterModeState(prev => !prev);
+  }, [isSearching]);
 
   const isTableHighlighted = useCallback((tableId) => {
     return highlightedTableIds.includes(tableId);
   }, [highlightedTableIds]);
-
-  const isSearching = useMemo(() => {
-    return searchText.trim() !== "";
-  }, [searchText]);
 
   const getTablePosition = useCallback((tableId) => {
     const table = tables.find(t => t.id === tableId);
@@ -135,15 +151,17 @@ export default function SearchContextProvider({ children }) {
     <SearchContext.Provider
       value={{
         searchText,
-        setSearchText: updateSearch,
+        setSearchText: updateSearchAndHighlight,
         clearSearch,
         highlightedTableIds,
         isTableHighlighted,
         isSearching,
         isFilterMode,
+        isFilterActive,
         setIsFilterMode: toggleFilterMode,
         shouldShowTable,
         shouldShowRelationship,
+        isRelatedTable,
         getRelatedTableIds,
         searchResult,
         getTablePosition,

@@ -47,26 +47,21 @@ export default function Table({
   const {
     isTableHighlighted,
     shouldShowTable,
-    isSearching,
-    isFilterMode,
-    highlightedTableIds,
-    getRelatedTableIds,
+    isFilterActive,
+    isRelatedTable,
   } = useSearch();
 
   const isHighlighted = useMemo(() => {
     return isTableHighlighted(tableData.id);
   }, [isTableHighlighted, tableData.id]);
 
+  const isRelated = useMemo(() => {
+    return isRelatedTable(tableData.id);
+  }, [isRelatedTable, tableData.id]);
+
   const isVisible = useMemo(() => {
     return shouldShowTable(tableData.id);
   }, [shouldShowTable, tableData.id]);
-
-  const isRelated = useMemo(() => {
-    if (!isFilterMode || !isSearching) return false;
-    if (isHighlighted) return false;
-    const relatedIds = getRelatedTableIds(highlightedTableIds);
-    return relatedIds.includes(tableData.id);
-  }, [isFilterMode, isSearching, isHighlighted, getRelatedTableIds, highlightedTableIds, tableData.id]);
 
   const borderColor = useMemo(
     () => (settings.mode === "light" ? "border-zinc-300" : "border-zinc-600"),
@@ -94,27 +89,31 @@ export default function Table({
       return {
         borderClass: "border-4 border-solid border-orange-500",
         shadowClass: "shadow-orange-500/50 shadow-lg",
-        glowEffect: true,
+        headerBgClass: settings.mode === "light" ? "bg-orange-100" : "bg-orange-900/30",
+        nameColorClass: "text-orange-700 dark:text-orange-300",
       };
     }
     if (isRelated) {
       return {
         borderClass: "border-2 border-dashed border-teal-400",
         shadowClass: "",
-        glowEffect: false,
+        headerBgClass: settings.mode === "light" ? "bg-teal-50" : "bg-teal-900/20",
+        nameColorClass: "text-teal-700 dark:text-teal-300",
       };
     }
     if (isSelected) {
       return {
         borderClass: "border-solid border-blue-500",
         shadowClass: "",
-        glowEffect: false,
+        headerBgClass: "",
+        nameColorClass: "",
       };
     }
     return {
       borderClass: borderColor,
       shadowClass: "",
-      glowEffect: false,
+      headerBgClass: "",
+      nameColorClass: "",
     };
   };
 
@@ -190,7 +189,7 @@ export default function Table({
 
   if (tableData.hidden) return null;
 
-  if (!isVisible && isFilterMode && isSearching) return null;
+  if (!isVisible && isFilterActive) return null;
 
   return (
     <>
@@ -243,15 +242,13 @@ export default function Table({
             className={`border-b border-gray-400 ${
               settings.mode === "light" ? "bg-zinc-200" : "bg-zinc-900"
             } ${tableData.comment && settings.showComments ? "pb-3" : ""} ${
-              isHighlighted ? (settings.mode === "light" ? "bg-orange-100" : "bg-orange-900/30") : ""
-            } ${
-              isRelated ? (settings.mode === "light" ? "bg-teal-50" : "bg-teal-900/20") : ""
+              highlightStyles.headerBgClass
             }`}
           >
             <div
               className={`overflow-hidden font-bold h-[40px] flex justify-between items-center ${
-                isHighlighted ? "text-orange-700 dark:text-orange-300" : ""
-              } ${isRelated ? "text-teal-700 dark:text-teal-300" : ""}`}
+                highlightStyles.nameColorClass
+              }`}
             >
               <div className="px-3 overflow-hidden text-ellipsis whitespace-nowrap">
                 {tableData.name}
