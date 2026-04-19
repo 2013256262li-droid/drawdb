@@ -290,6 +290,9 @@ const en = {
     type_name_required: "Type name is required",
     database: "Database",
     saved: "Saved",
+    filter_matches_only: "Show matches & related only",
+    clear_search: "Clear search",
+    matched: "Matched",
   },
 };
 

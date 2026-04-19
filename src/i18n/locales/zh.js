@@ -269,6 +269,9 @@ const zh = {
     failed_to_load_diagram: "加载图表失败",
     see_all: "查看全部",
     snap_to_grid: "对齐网格线",
+    filter_matches_only: "只看匹配项和关联关系",
+    clear_search: "清除搜索",
+    matched: "匹配",
   },
 };
 
